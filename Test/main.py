@@ -29,13 +29,14 @@ model, device = load_model()
 # Experiment setup
 # ======================
 
+# Three type of timestep scheduler 
 scheduler_names = [
     "linear",
     "cosine",
     "exponential"
 ]
 
-
+# Test Timesteps experimet
 test_timesteps = [
     100,
     300,
@@ -46,12 +47,15 @@ test_timesteps = [
 
 results = {}
 
+# For all scheduler
 for name in scheduler_names:
 
     results[name] = {}
 
+    # For all test timesteps
     for t in test_timesteps:
 
+        # Put dir name:timestep, for all mse & psnr value from experience
         results[name][t] = {
 
             "mse": [],
@@ -63,118 +67,92 @@ for name in scheduler_names:
 # Run experiment
 # ======================
 
+# for all image get before
 for img_id, image in enumerate(images):
 
+    # put on the same device as the Model
     image = image.to(device)
 
+    # print progress
     print(f"\nImage {img_id+1}/{len(images)}")
 
+    # for all scheduler
     for name in scheduler_names:
-
+        # print scheduler currenly use
         print("\nTesting:", name)
-
+        # Pick the correct scheduler! scheduler.py
         scheduler = get_scheduler(name)
-
+        # Initialize scheduler timestep into the 1000 (technically 900 is enough)
         scheduler.set_timesteps(1000)
-
+        # Put the schduler into the correct device, CPU/GPU, diffusion.py
         scheduler = move_scheduler_to_device(
             scheduler,
             device
         )
-
-
-
+        # for all possible the timestep for the experiment 
         for t in test_timesteps:
-
-
+            # print timestep type
             print(
                 "  timestep:",
                 t
             )
-
-
+            # turn integer into tensor 
             timestep = torch.tensor(
                 [t],
                 device=device
             )
 
-
-            # ----------------------
             # Forward diffusion
-            # ----------------------
-
+            # time to add some noise! by the timesteps, diffusion
             noisy = add_noise(
                 scheduler,
                 image,
                 timestep,
                 device
             )
-
-
-
-            # ----------------------
             # Reverse diffusion
-            # ----------------------
-
+            # time to remove some noises! diffusion.py
             sample = noisy
-
             for step in scheduler.timesteps:
-
                 if step.item() <= t:
-
                     sample = denoise_step(
                         model,
                         scheduler,
                         sample,
                         step
                     )
-
-            # ----------------------
             # Evaluation
             # ----------------------
-
             current_mse = mse(
                 image,
                 sample
             )
-
-
             current_psnr = psnr(
                 image,
                 sample
             )
 
 
-            
+            # save result
             results[name][t]["mse"].append(current_mse)
-
             results[name][t]["psnr"].append(current_psnr)
-            
+
+            # for the first image, safe as a sample for vizualiation 
             if img_id == 0:
-
                 results[name][t]["image"] = sample
-
                 results[name][t]["noisy"] = noisy
 
+            # print result 
             print(
                 f"    MSE  : {current_mse:.6f}"
             )
-
             print(
                 f"    PSNR : {current_psnr:.4f}"
             )
 
 
-
-# ======================
 # Visualization
-# Compare t = 500
-# ======================
-
-# ======================
-# Visualization
-# ======================
-
+# create a canva 
 fig, axes = plt.subplots(
     len(scheduler_names) + 1,
     len(test_timesteps),
@@ -183,9 +161,7 @@ fig, axes = plt.subplots(
 
 representative = images[0].to(device)
 
-# ----------------------
 # Original
-# ----------------------
 for col, t in enumerate(test_timesteps):
 
     axes[0, col].imshow(
@@ -206,9 +182,7 @@ for col, t in enumerate(test_timesteps):
         )
 
 
-# ----------------------
 # Reconstruction
-# ----------------------
 for row, scheduler in enumerate(scheduler_names):
 
     for col, t in enumerate(test_timesteps):
@@ -241,9 +215,7 @@ plt.savefig(
 plt.close()
 
 
-# ======================
-# Print summary table
-# ======================
+# Print table
 
 print("\n\n===== SUMMARY =====")
 

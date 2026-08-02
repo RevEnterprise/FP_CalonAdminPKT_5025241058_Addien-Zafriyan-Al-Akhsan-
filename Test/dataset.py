@@ -22,7 +22,7 @@ def get_images(num_images=10,seed=42):
         # Using test set, not download, transform pipeline
         root="./test/data",
         train=False,
-        download=False, 
+        download=True, 
         transform=transform
     )
 
